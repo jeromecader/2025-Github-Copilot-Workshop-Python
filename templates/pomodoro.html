@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Timer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Pomodoro Timer</h1>
+        <div id="session-status">Work</div>
+        <div id="timer">25:00</div>
+        <div class="buttons">
+            <button id="start-button">Start</button>
+            <button id="pause-button">Pause</button>
+            <button id="reset-button">Reset</button>
+        </div>
+        <div id="session-buttons">
+            <button id="work-button" class="active">Work</button>
+            <button id="short-break-button">Short Break</button>
+            <button id="long-break-button">Long Break</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', (event) => {
+            const socket = io();
+
+            const timerDisplay = document.getElementById('timer');
+            const sessionStatus = document.getElementById('session-status');
+            const startButton = document.getElementById('start-button');
+            const pauseButton = document.getElementById('pause-button');
+            const resetButton = document.getElementById('reset-button');
+            const workButton = document.getElementById('work-button');
+            const shortBreakButton = document.getElementById('short-break-button');
+            const longBreakButton = document.getElementById('long-break-button');
+
+            // --- State ---
+            let currentSessionType = 'work';
+
+            // --- Socket.IO Event Handlers ---
+            socket.on('connect', () => {
+                console.log('Connected to server');
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Disconnected from server');
+            });
+
+            socket.on('timer_updated', (data) => {
+                console.log('Timer updated:', data);
+                updateTimerDisplay(data.remaining_seconds);
+                updateSessionStatus(data.session_type);
+                updateActiveSessionButton(data.session_type);
+            });
+
+            socket.on('session_completed', (data) => {
+                console.log('Session completed:', data);
+                // The server automatically transitions to the next session
+                // and sends a 'timer_updated' event, so we just need to log it.
+                alert(`Session completed! Now starting: ${data.session_type.replace('_', ' ')}`);
+            });
+
+            // --- UI Event Listeners ---
+            startButton.addEventListener('click', () => {
+                console.log('Start button clicked');
+                socket.emit('start_timer');
+            });
+
+            pauseButton.addEventListener('click', () => {
+                console.log('Pause button clicked');
+                socket.emit('pause_timer');
+            });
+
+            resetButton.addEventListener('click', () => {
+                console.log('Reset button clicked');
+                socket.emit('reset_timer');
+            });
+
+            workButton.addEventListener('click', () => {
+                switchSession('work');
+            });
+
+            shortBreakButton.addEventListener('click', () => {
+                switchSession('short_break');
+            });
+
+            longBreakButton.addEventListener('click', () => {
+                switchSession('long_break');
+            });
+
+            // --- Helper Functions ---
+            function updateTimerDisplay(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+
+            function updateSessionStatus(sessionType) {
+                sessionStatus.textContent = sessionType.replace('_', ' ');
+            }
+
+            function switchSession(sessionType) {
+                if (currentSessionType !== sessionType) {
+                    console.log(`Switching to ${sessionType}`);
+                    currentSessionType = sessionType;
+                    socket.emit('set_session', { 'session_type': sessionType });
+                }
+            }
+
+            function updateActiveSessionButton(sessionType) {
+                workButton.classList.remove('active');
+                shortBreakButton.classList.remove('active');
+                longBreakButton.classList.remove('active');
+
+                if (sessionType === 'work') {
+                    workButton.classList.add('active');
+                } else if (sessionType === 'short_break') {
+                    shortBreakButton.classList.add('active');
+                } else if (sessionType === 'long_break') {
+                    longBreakButton.classList.add('active');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
